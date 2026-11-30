@@ -1827,6 +1827,7 @@
 <script src="logica.js"></script>
 <script src="sistema.js"></script>
 <script src="guia.js"></script>
+<script src="operaciones-admin.js"></script>
 <script src="trabajo.js"></script>
 <script src="areas.js"></script>
 <script src="contenido.js"></script>
@@ -2203,6 +2204,7 @@
       nav("agencia", "#/agencia", "calendario", "Mi semana") +
       nav("constancia", "#/constancia", "grafica", "Constancia") +
       nav("libreta", "#/libreta", "cuaderno", "Ideas") +
+      nav("operaciones", "#/operaciones", "tareas", "Operaciones") +
       nav("cocina", "#/cocina", "brujula", "La Cocina") +
       nav("sistema", "#/sistema", "capas", "Mi sistema", '<span class="cuenta" style="background:rgba(255,255,255,.16)">v' + SIS.version + "</span>") +
       (orden.length ? '<div class="lado-tit">Clientes</div>' + orden.map(function (c) {
@@ -2214,10 +2216,10 @@
       '<a class="nav-i' + (r === "nuevo" ? " activo" : "") + '" href="#/nuevo" style="margin-top:6px">' + ICO("mas", 18) + "Nuevo cliente</a>" +
       '<div class="esp"></div>' + nav("guia", "#/guia", "libro", "Cómo funciona") + nav("ajustes", "#/ajustes", "ajustes", "Ajustes") +
       '<button class="nav-i" type="button" data-accion="salir">' + ICO("salir", 18) + "Salir</button>";
-    var titulos = { inicio: "Tu día", ventas: "Ventas", prospecto: "Prospecto", marketing: "Marketing", contenido: "Contenido", clientes: "Tus clientes", cliente: "Cliente", nuevo: "Nuevo cliente", agencia: "Mi semana", objetivos: "Tus objetivos", libreta: "Tus ideas", sistema: "Mi sistema", guia: "Cómo funciona", ajustes: "Ajustes", constancia: "Tu constancia", video: "Tu video", documentos: "Tus documentos", carpeta: "Documentos", doc: "Documento", cocina: "La Cocina", caja: "Caja", guiones: "Guiones" };
+    var titulos = { inicio: "Tu día", ventas: "Ventas", prospecto: "Prospecto", marketing: "Marketing", contenido: "Contenido", clientes: "Tus clientes", cliente: "Cliente", nuevo: "Nuevo cliente", agencia: "Mi semana", objetivos: "Tus objetivos", libreta: "Tus ideas", sistema: "Mi sistema", guia: "Cómo funciona", ajustes: "Ajustes", constancia: "Tu constancia", video: "Tu video", documentos: "Tus documentos", carpeta: "Documentos", doc: "Documento", operaciones: "Operaciones", cocina: "La Cocina", caja: "Caja", guiones: "Guiones" };
     if ($("movil-tit")) $("movil-tit").textContent = titulos[r] || "Tu panel";
     var mn = function (rutas, hash, ico, txt) { return '<a class="' + (rutas.indexOf(r) >= 0 ? "activo" : "") + '" href="' + hash + '">' + ICO(ico, 22) + txt + "</a>"; };
-    var otras = ["guiones", "cocina", "caja", "documentos", "carpeta", "doc", "marketing", "clientes", "cliente", "nuevo", "agencia", "objetivos", "libreta", "constancia", "sistema", "guia", "ajustes"];
+    var otras = ["operaciones", "guiones", "cocina", "caja", "documentos", "carpeta", "doc", "marketing", "clientes", "cliente", "nuevo", "agencia", "objetivos", "libreta", "constancia", "sistema", "guia", "ajustes"];
     $("movil-nav").innerHTML = mn(["inicio"], "#/inicio", "brujula", "Hoy") + mn(["ventas", "prospecto"], "#/ventas", "apreton", "Ventas") +
       '<a class="nuevo" href="#/nuevo" data-accion="mas-rapido">' + ICO("mas", 22) + "Anotar</a>" +
       mn(["contenido", "video"], "#/contenido", "camara", "Contenido") +
@@ -3274,7 +3276,7 @@
       $("app").innerHTML = '<div style="padding:40px 18px;max-width:900px;margin:0 auto"><div class="esq" style="height:90px;margin-bottom:16px"></div><div class="esq" style="height:140px;margin-bottom:16px"></div><div class="esq" style="height:300px"></div></div>';
       return cargarLista().then(ruta).catch(falloRed);
     }
-    var rutas = { c: "cliente", p: "prospecto", nuevo: "nuevo", ajustes: "ajustes", guia: "guia", ventas: "ventas", marketing: "marketing", contenido: "contenido", clientes: "clientes", agencia: "agencia", libreta: "libreta", sistema: "sistema", constancia: "constancia", objetivos: "objetivos", v: "video", idea: "idea", documentos: "documentos", carpeta: "carpeta", doc: "doc", cocina: "cocina", caja: "caja", guiones: "guiones" };
+    var rutas = { c: "cliente", p: "prospecto", nuevo: "nuevo", ajustes: "ajustes", guia: "guia", ventas: "ventas", marketing: "marketing", contenido: "contenido", clientes: "clientes", agencia: "agencia", libreta: "libreta", sistema: "sistema", constancia: "constancia", objetivos: "objetivos", v: "video", idea: "idea", documentos: "documentos", carpeta: "carpeta", doc: "doc", operaciones: "operaciones", cocina: "cocina", caja: "caja", guiones: "guiones" };
     var rutaAntes = S.ruta, hashAntes = S.hashAhora || "";
     S.ruta = rutas[h[0]] || "inicio";
     // Un video abierto desde Contenido vuelve a Contenido (a la misma pestaña)
@@ -3302,6 +3304,7 @@
       case "constancia": return vistaConstancia();
       case "objetivos": return vistaObjetivos();
       case "video": return vistaVideo(decodeURIComponent(h[1]), decodeURIComponent(h[2]), h[3]);
+      case "operaciones": return window.OperacionesGB.abrir($("principal"), S.clave, pedir);
       case "cocina": return vistaCocina();
       case "caja": return vistaCaja();
       case "guiones": return vistaGuiones();
@@ -3332,6 +3335,7 @@
   window.addEventListener("beforeunload", function (ev) { if (S.det && (sucio() || S.det.promesa)) { ev.preventDefault(); ev.returnValue = ""; } });
   function ir(hash) { if (location.hash === hash) ruta(); else location.hash = hash; }
   function salir(msg) {
+    window.OperacionesGB.cerrar();
     S.clave = ""; S.datos = null; S.det = null; guardarLocal("gb_clave", null);
     history.replaceState(null, "", location.pathname);
     vistaEntrar();
@@ -6171,7 +6175,7 @@
   /** El menú del celular: lo que no entra abajo. */
   function abrirMenuMovil() {
     var it = function (hash, ico, txt) { return '<a class="btn" href="' + hash + '" data-cerrar>' + ICO(ico, 17) + e(txt) + "</a>"; };
-    hoja("<h3>Tu panel</h3><p class=\"sub\">Tu negocio y tu orden.</p><div class=\"salidas\">" + it("#/guiones", "lapiz", "Guiones") + it("#/marketing", "megafono", "Marketing") + it("#/clientes", "gente", "Clientes") + it("#/caja", "billetera", "Caja") + it("#/documentos", "carpeta", "Documentos") + it("#/cocina", "brujula", "La Cocina") + it("#/agencia", "calendario", "Mi semana") +
+    hoja("<h3>Tu panel</h3><p class=\"sub\">Tu negocio y tu orden.</p><div class=\"salidas\">" + it("#/guiones", "lapiz", "Guiones") + it("#/marketing", "megafono", "Marketing") + it("#/clientes", "gente", "Clientes") + it("#/caja", "billetera", "Caja") + it("#/documentos", "carpeta", "Documentos") + it("#/operaciones", "tareas", "Operaciones") + it("#/cocina", "brujula", "La Cocina") + it("#/agencia", "calendario", "Mi semana") +
       it("#/objetivos", "diana", "Objetivos") + it("#/constancia", "grafica", "Constancia") + it("#/libreta", "cuaderno", "Ideas") + it("#/sistema", "capas", "Mi sistema") + it("#/guia", "libro", "Cómo funciona") + it("#/ajustes", "ajustes", "Ajustes") +
       '<button class="btn suave" type="button" data-accion="salir">' + ICO("salir", 17) + "Salir</button></div>");
   }

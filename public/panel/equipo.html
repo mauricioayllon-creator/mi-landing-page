@@ -166,6 +166,54 @@ details summary::-webkit-details-marker{display:none}
       return '<div class="fila"><div><b>' + esc(x.c.nombre) + "</b><small>" + esc(x.p.t) + " · " + esc(fecha(x.p.fecha, x.p.hora)) + "</small></div>" + (conMeet && x.p.meet ? '<a class="btn azul" target="_blank" rel="noopener" href="' + esc(x.p.meet) + '">Entrar</a>' : "") + "</div>";
     }).join("") + "</div>";
   }
+  function misOperaciones() {
+    if (S.errorOperaciones) return '<p class="vacio">No se pudo cargar. Toca Mis operaciones para reintentar.</p>';
+    if (!S.operaciones) {
+      var session = S;
+      if (!session.cargandoOperaciones) {
+        session.cargandoOperaciones = true;
+        api({ accion: 'operaciones-belen', k: session.k }).then(function (r) {
+          if (!r.ok) throw new Error(r.error);
+          session.operaciones = r.tareas;
+          session.revOperaciones = r.rev;
+        }).catch(function () { session.errorOperaciones = true; }).then(function () {
+          session.cargandoOperaciones = false;
+          if (S === session && S.tab === 'operaciones') pintar();
+        });
+      }
+      return '<p class="vacio">Cargando tus tareas…</p>';
+    }
+    if (!S.operaciones.length) return '<p class="vacio">Todavía no tienes tareas asignadas en el panel de operaciones.</p>';
+    return S.operaciones.slice().sort(function (a,b) { return (a.fecha || '9999').localeCompare(b.fecha || '9999'); }).map(function (t) {
+      var opciones = ['Por hacer','En curso','Bloqueada','Lista para revisar','Hecha'].map(function (x) {
+        return '<option' + (t.estado === x ? ' selected' : '') + '>' + esc(x) + '</option>';
+      }).join('');
+      return '<details class="card"><summary><b>' + esc(t.titulo) + '</b> · ' + esc(t.estado) + '</summary><p>' +
+        esc(t.cuentas.join(' · ')) + (t.fecha ? ' · ' + esc(t.fecha) : '') + '</p><p>' + esc(t.encargo) +
+        '</p><form data-entrega="' + esc(t.id) + '"><p><label>Estado <select name="estado">' + opciones +
+        '</select></label></p><p><label>Resultado o bloqueo <textarea name="resultado" maxlength="4000">' + esc(t.resultado) +
+        '</textarea></label></p><p><label>Evidencia de entrega <textarea name="evidencia" maxlength="4000">' + esc(t.evidencia) +
+        '</textarea></label></p><button class="btn azul" type="submit">Guardar avance</button></form></details>';
+    }).join('');
+  }
+  document.addEventListener('submit', function (ev) {
+    var form = ev.target.closest('form[data-entrega]');
+    if (!form || !S || S.d.quien !== 'belen') return;
+    ev.preventDefault();
+    var datos = new FormData(form), button = form.querySelector('button'), session = S;
+    button.disabled = true;
+    api({accion:'operaciones-entrega', k:S.k, rev:S.revOperaciones, id:form.dataset.entrega,
+      estado:datos.get('estado'), resultado:datos.get('resultado'), evidencia:datos.get('evidencia')}).then(function (r) {
+      if (S !== session) return;
+      if (!r.ok) {
+        toast(r.error === 'conflicto' ? 'Otra sesión hizo cambios. Copia tu texto y vuelve a abrir Mis operaciones.' :
+          r.error === 'evidencia' ? 'Añade evidencia antes de entregar la tarea.' : 'No se pudo guardar.');
+        return;
+      }
+      S.revOperaciones = r.rev; S.operaciones = null; pintar(); toast('Avance guardado.');
+    }).catch(function () { toast('Sin conexión. El texto se conservó.'); }).finally(function () { button.disabled = false; });
+  });
+
   function clientesBelen() {
     return S.d.clientes.map(function (c) {
       var f = c.ficha || {}, plan = c.camino ? window.GuiaGB.plan(c.camino, window.PasosGB) : null, cur = plan && plan.pasos[plan.cur];
@@ -186,16 +234,16 @@ details summary::-webkit-details-marker{display:none}
   }
   function pintar() {
     var belen = S.d.quien === "belen", q = S.d.q;
-    var tabs = belen ? [["tareas", "Tareas", "tareas"], ["agenda", "Agenda", "agenda"], ["clientes", "Clientes", "gente"], ["julio", "Julio", "camara"], ["docs", "Documentos", "doc"]] : [["tareas", "Tareas", "tareas"], ["agenda", "Grabaciones", "agenda"], ["docs", "Guiones", "doc"]];
+    var tabs = belen ? [["operaciones", "Mis operaciones", "tareas"], ["tareas", "Tareas", "tareas"], ["agenda", "Agenda", "agenda"], ["clientes", "Clientes", "gente"], ["julio", "Julio", "camara"], ["docs", "Documentos", "doc"]] : [["tareas", "Tareas", "tareas"], ["agenda", "Grabaciones", "agenda"], ["docs", "Guiones", "doc"]];
     var pend = trabajoDe(q).reduce(function (n, t) { return n + t.ahora.length; }, 0);
-    var cuerpo = S.tab === "agenda" ? agenda(!belen, belen) : S.tab === "clientes" ? clientesBelen() : S.tab === "julio" ? bloqueTareas("J", false) : S.tab === "docs" ? documentos() : bloqueTareas(q, true);
+    var cuerpo = belen && S.tab === "operaciones" ? misOperaciones() : S.tab === "agenda" ? agenda(!belen, belen) : S.tab === "clientes" ? clientesBelen() : S.tab === "julio" ? bloqueTareas("J", false) : S.tab === "docs" ? documentos() : bloqueTareas(q, true);
     APP.innerHTML = '<div class="wrap"><header><span class="marca"><img src="/grow-business-logo.png" alt=""> Grow Business</span><button class="salir" data-salir>Salir</button></header><h1>Hola, ' + esc(S.d.nombre) + '</h1><nav class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (S.tab === t[0] ? " on" : "") + '" data-tab="' + t[0] + '">' + ic(t[2]) + t[1] + (t[0] === "tareas" && pend ? "<b>" + pend + "</b>" : "") + "</button>"; }).join("") + (belen ? '<a class="tab" target="_blank" rel="noopener" href="' + CAJA + '">' + ic("caja") + "Caja</a>" : "") + "</nav>" + cuerpo + "</div>";
   }
   document.addEventListener("click", function (ev) {
     var b = ev.target.closest && ev.target.closest("[data-tab],[data-marca],[data-salir],[data-copiar],[data-doc],[data-doc-volver]");
     if (!b) return;
     if (b.hasAttribute("data-salir")) { guardar(""); S = null; return candado(false); }
-    if (b.dataset.tab) { S.tab = b.dataset.tab; S.doc = null; return pintar(); }
+    if (b.dataset.tab) { if (b.dataset.tab === "operaciones") { S.operaciones = null; S.errorOperaciones = false; } S.tab = b.dataset.tab; S.doc = null; return pintar(); }
     if (b.hasAttribute("data-doc-volver")) { S.doc = null; return pintar(); }
     if (b.dataset.doc) { return api({ accion: "equipo-doc", k: S.k, ruta: b.dataset.doc }).then(function (r) { if (r.ok) { S.doc = r.doc; pintar(); window.scrollTo(0, 0); } else toast("No se pudo abrir."); }).catch(function () { toast("Sin conexión."); }); }
     if (b.dataset.copiar) {

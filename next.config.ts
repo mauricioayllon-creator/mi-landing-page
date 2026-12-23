@@ -4,19 +4,18 @@ const nextConfig: NextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  // Atajos que llevan a Tu panel (por si alguien escribe la dirección de memoria).
+  // Las direcciones del panel viejo (retirado el 23/12/2026) llevan al nuevo.
   async redirects() {
-    return [{ source: "/admin", destination: "/panel", permanent: false }];
+    return [
+      { source: "/admin", destination: "/panel", permanent: false },
+      { source: "/tu-panel", destination: "/panel", permanent: false },
+      { source: "/panel/:viejo(admin|caja|equipo|editor|pulso).html", destination: "/panel", permanent: false },
+    ];
   },
-  // El panel de clientes vive en public/panel (lo copia herramientas/panel-clientes/subir.js).
-  // /panel es la puerta de Tu panel (src/app/tu-panel): Mi negocio, Calculadoras, Links y Mapa.
+  // /panel es «Mis clientes», cifrado. Lo arma herramientas/panel/publicar.mjs del 2do Cerebro: no se edita aquí.
   async rewrites() {
     return {
-      // Va ANTES de mirar los archivos: en Vercel, /panel encuentra solo public/panel/index.html (la página de la
-      // campaña de un cliente) y nunca llegaba a Tu panel. Con ?c= (el link de la campaña) no entra aquí.
-      beforeFiles: [{ source: "/panel", missing: [{ type: "query", key: "c" }], destination: "/tu-panel" }],
       afterFiles: [
-        // Con ?c= y &k= (el link de la campaña de un cliente), /panel abre su página (index.html), como siempre.
         { source: "/panel", destination: "/panel/index.html" },
         { source: "/panel/", destination: "/panel/index.html" },
         // Calculadora de Oferta (herramientas/calculadora-oferta → public/calculadora)
